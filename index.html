@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>立体反重力积木轨道 · 3D 交互拼装图鉴</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1a2336;
+      --border: #263248;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-text: #0b1120;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --canvas-bg: radial-gradient(circle at 50% 35%, #182338 0%, #0d1424 100%);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    html.light {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #dbe3ee;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --accent-text: #ffffff;
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #dc2626;
+      --canvas-bg: radial-gradient(circle at 50% 35%, #ffffff 0%, #e8eff7 100%);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font-family: inherit; }
+    .app { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 18px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #2952b8 0%, #10b981 55%, #f2b718 100%);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 800; font-size: 13px; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 6px 11px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+    .layout {
+      flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr);
+      gap: 16px; max-width: 1440px; width: 100%; margin: 0 auto; padding: 16px;
+    }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 12px; }
+    }
+    .sidebar { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .side-group-title { font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 4px 2px; letter-spacing: 0.4px; }
+    .track-list { display: flex; flex-direction: column; gap: 6px; }
+    @media (max-width: 920px) {
+      .side-group-title { display: none; }
+      .track-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    }
+    .track-item {
+      text-align: left; padding: 8px 11px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    }
+    @media (max-width: 920px) { .track-item { min-width: 172px; flex-shrink: 0; } }
+    .track-item:hover { border-color: var(--accent); }
+    .track-item.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .ti-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .ti-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; font-weight: 600; flex-shrink: 0; }
+    .badge-easy { background: rgba(16, 185, 129, 0.16); color: #10b981; }
+    .badge-hard { background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
+    .badge-master { background: rgba(217, 70, 239, 0.18); color: #e879f9; }
+    .ti-meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .inventory-card {
+      margin-top: 6px; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface); font-size: 12px;
+    }
+    @media (max-width: 920px) { .inventory-card { display: none; } }
+    .inventory-card h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .inv-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+    .stage { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+    .stage-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .stage-title-wrap h2 { margin: 0; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .stage-title-wrap p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .view-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .viewport-wrap { position: relative; width: 100%; height: clamp(360px, 56vh, 560px); background: var(--canvas-bg); }
+    #glCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    #glCanvas:active { cursor: grabbing; }
+    .hud-top-left {
+      position: absolute; top: 12px; left: 12px; max-width: calc(100% - 24px);
+      padding: 7px 11px; border-radius: 8px;
+      background: rgba(11, 17, 32, 0.86); color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28); font-size: 12px;
+      backdrop-filter: blur(6px); pointer-events: none; line-height: 1.5;
+    }
+    .hud-top-left.hidden { display: none; }
+    .hud-legend {
+      position: absolute; bottom: 10px; left: 12px;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 5px 10px; border-radius: 7px;
+      background: rgba(11, 17, 32, 0.78); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 12px; pointer-events: none;
+    }
+    .plug-pill { display: inline-flex; align-items: center; gap: 5px; }
+    .plug-dot { width: 10px; height: 10px; border-radius: 2px; background: #ff4d4f; display: inline-block; }
+    .sock-dot { width: 10px; height: 10px; border-radius: 2px; border: 2px solid #38bdf8; background: #1e293b; display: inline-block; }
+    .hud-bottom-right {
+      position: absolute; bottom: 10px; right: 12px;
+      padding: 4px 9px; border-radius: 6px;
+      background: rgba(11, 17, 32, 0.72); color: #cbd5e1;
+      font-size: 12px; pointer-events: none;
+    }
+    @media (max-width: 640px) { .hud-bottom-right { display: none; } }
+
+    .controls-bar {
+      padding: 12px 16px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; background: var(--surface-2);
+    }
+    .step-ctrl { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 240px; }
+    .step-ctrl input[type="range"] { flex: 1; min-width: 90px; accent-color: var(--accent); cursor: pointer; }
+    .car-ctrl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 720px) { .info-grid { grid-template-columns: 1fr; } }
+    .info-box { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+    .info-box h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--text); }
+    .piece-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); font-size: 12px;
+    }
+    .guide-text { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.65; }
+    .guide-text strong { color: var(--text); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">3D</div>
+        <div>
+          <h1>立体反重力积木轨道 · 3D 交互展示台</h1>
+          <p>15 种首尾闭环立体拼法（简单3 / 困难6 / 极难6） · 真实 3D 凸头/凹口 · 悬停插接演示</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btnTheme" type="button" class="btn">切换浅色主题</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="side-group-title">选择玩法（点击切换 3D 模型）</div>
+        <div id="trackList" class="track-list"></div>
+
+        <div class="inventory-card">
+          <h3>你的积木总库存上限</h3>
+          <div class="inv-row"><span><span class="dot" style="background:#2952b8"></span>蓝色双面弯轨</span><span class="mono">16 块</span></div>
+          <div class="inv-row"><span><span class="dot" style="background:#29916b"></span>绿色单轨直块</span><span class="mono">50 块</span></div>
+          <div class="inv-row"><span><span class="dot" style="background:#45d99e"></span>绿色十字轨道</span><span class="mono">4 块</span></div>
+          <div class="inv-row"><span><span class="dot" style="background:#f2b718"></span>黄色 1/4 外弯</span><span class="mono">8 块</span></div>
+          <div class="inv-row"><span><span class="dot" style="background:#d62d2a"></span>红色 1/4 内弯</span><span class="mono">8 块</span></div>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <section id="viewerSection" class="stage">
+          <div class="card">
+            <div class="stage-header">
+              <div class="stage-title-wrap">
+                <h2 id="trackTitle"></h2>
+                <p id="trackSubtitle"></p>
+              </div>
+              <div class="view-btns">
+                <button id="btnExplode" type="button" class="btn">展开看全部凸凹</button>
+                <button id="btnFloatStep" type="button" class="btn btn-active">新块悬停对齐</button>
+                <button id="viewIso" type="button" class="btn">立体</button>
+                <button id="viewTop" type="button" class="btn">顶视</button>
+                <button id="viewSide" type="button" class="btn">侧视</button>
+              </div>
+            </div>
+
+            <div class="viewport-wrap">
+              <canvas id="glCanvas"></canvas>
+              <div id="stepBadge" class="hud-top-left hidden"></div>
+              <div class="hud-legend">
+                <span class="plug-pill"><span class="plug-dot"></span>伸出红端盖 = 凸头</span>
+                <span class="plug-pill"><span class="sock-dot"></span>灰蓝八角孔 = 凹口</span>
+                <span style="color:#94a3b8;">每块均按「凹进→凸出」首尾咬合</span>
+              </div>
+              <div class="hud-bottom-right">拖拽旋转 · 滚轮缩放 · 右键平移</div>
+            </div>
+
+            <div class="controls-bar">
+              <div class="step-ctrl">
+                <span style="font-size:12px;color:var(--muted);white-space:nowrap;">拼装步骤</span>
+                <button id="btnPrevStep" type="button" class="btn">-1</button>
+                <input id="stepSlider" type="range" min="1" max="19" value="19" />
+                <button id="btnNextStep" type="button" class="btn">+1</button>
+                <span id="stepReadout" class="mono" style="font-size:12px;min-width:62px;text-align:right;">19/19</span>
+                <button id="btnAutoBuild" type="button" class="btn">自动搭建</button>
+              </div>
+              <div class="car-ctrl">
+                <button id="btnToggleCar" type="button" class="btn btn-primary">暂停小车</button>
+                <button id="btnSpeed" type="button" class="btn">速度 1x</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-box">
+              <h3>本玩法零件清单</h3>
+              <div id="pieceChips" class="piece-chips"></div>
+              <p id="crossTip" class="guide-text" style="margin-top:10px;font-size:12px;"></p>
+            </div>
+            <div class="info-box">
+              <h3>拼装口诀与结构亮点</h3>
+              <p id="trackGuide" class="guide-text"></p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+<script>
+const TRACKS = [
+  {
+    id: 'easy1', diff: 'easy', diffLabel: '简单 1',
+    title: '经典十字 8 字赛车场',
+    subtitle: '纯平面入门双环 · 中央十字垂直交错飞驰',
+    start: { v: [0,0,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['X','G','G','BL','G','BL','G','BL','G','G','X','G','G','BR','G','BR','G','BR','G','G'],
+    cam: { yaw: 0.62, pitch: 0.72, distScale: 2.30 },
+    carSpeed: 3.4,
+    guide: '<strong>拼装顺序</strong>：从中央绿色十字出发 → 2绿 → 蓝左 → 1绿 → 蓝左 → 1绿 → 蓝左 → 2绿 穿回十字 → 另一侧镜像 2绿 → 蓝右 → 1绿 → 蓝右 → 1绿 → 蓝右 → 2绿 闭环。',
+    crossTip: '拖动下方「拼装步骤」或点右上「展开看全部凸凹」，即可清楚看到每一块的红色凸头如何精确插入下一块的灰蓝凹口。'
+  },
+  {
+    id: 'easy2', diff: 'easy', diffLabel: '简单 2',
+    title: '空中立交拱桥赛道',
+    subtitle: '红内弯 + 黄外弯组合 · 3 格高架立交入门体验',
+    start: { v: [0,0,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['R','G','Y','G','G','G','G','Y','G','R','BL','G','BL','G','G','G','G','G','G','G','G','BL','G','BL'],
+    cam: { yaw: 0.55, pitch: 0.42, distScale: 2.25 },
+    carSpeed: 3.6,
+    guide: '<strong>拼装顺序</strong>：先拼前侧拱桥段：红内(上爬) → 1绿 → 黄外(翻平) → 4绿(桥顶) → 黄外(下折) → 1绿 → 红内(落地)；再用两侧各「蓝左 → 1绿 → 蓝左」连接背面 8 块绿直闭合。',
+    crossTip: '无十字纯单环设计：每一块都按 3D 视图中「凹口(灰蓝)接前块凸头(红)」的朝向首尾串联即可 100% 闭环。'
+  },
+  {
+    id: 'easy3', diff: 'easy', diffLabel: '简单 3',
+    title: '绝壁飞墙 U 形回转',
+    subtitle: '仅用 18 块 · 90° 竖直立墙半圆彩虹回转',
+    start: { v: [0,0,0], T: [0,0,-1], N: [0,1,0] },
+    tokens: ['G','G','G','R','G','G','BR','G','BR','G','G','R','G','G','G','BR','G','BR'],
+    cam: { yaw: 0.70, pitch: 0.36, distScale: 2.35 },
+    carSpeed: 3.4,
+    guide: '<strong>拼装顺序</strong>：地面直冲 3绿 → 红内(90°上墙) → 竖直立墙面 2绿 → 蓝右 → 1绿 → 蓝右 → 2绿 → 红内(落地) → 地面返程 3绿 → 蓝右 → 1绿 → 蓝右 闭合。',
+    crossTip: '无十字纯单环设计：点「自动搭建」可逐块观察蓝弯在竖直墙面上的凸头/凹口朝向，如果实物公母反了，蓝弯翻面即可互换。'
+  },
+  {
+    id: 'hard1', diff: 'hard', diffLabel: '困难 1',
+    title: '360° 倒挂变道过山车',
+    subtitle: '4 格高空完整回环 · 倒挂穹顶双面蓝弯 S 形错位',
+    start: { v: [0,0,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['X','G','R','G','R','BL','G','BR','R','G','R','G','X','G','G','BL','G','BL','G','BL','G','G','X','G','G','G','X','G','G','BR','G','BR','G','BR','G','G'],
+    cam: { yaw: 0.78, pitch: 0.38, distScale: 2.25 },
+    carSpeed: 4.2,
+    guide: '<strong>拼装要点</strong>：先摆地面 2 块绿十字（相隔 3 块绿直），再立起 4 块红内弯组成 360° 大回环；高空倒挂顶面用「蓝左 → 1绿 → 蓝右」侧移 4 格错开车道，落入后方双十字高速 8 字区。',
+    crossTip: '含 2 块绿十字：第 1 块与第 13 块是十字枢纽，3D 模型已准确标出它们各自 2 个相邻红凸头和 2 个相邻灰蓝凹口。'
+  },
+  {
+    id: 'hard2', diff: 'hard', diffLabel: '困难 2',
+    title: '双层三十字立体立交桥',
+    subtitle: '57 块旗舰工程 · 高空/地面双层重叠十字 + 悬空 90° 弯桥',
+    start: { v: [0,3,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['X','G','BL','Y','G','R','BR','BR','G','G','BR','G','G','G','G','X','G','BR','G','X','G','G','BR','BR','R','G','Y','G','G','G','X','G','BR','Y','G','R','BL','BL','G','G','BL','G','G','G','G','X','G','BL','G','X','G','G','BL','BL','R','G','Y','G','G','G'],
+    cam: { yaw: 0.76, pitch: 0.54, distScale: 2.25 },
+    carSpeed: 4.8,
+    guide: '<strong>拼装要点</strong>：建议打开右上「展开看全部凸凹」核对 3 块绿十字的 2 凸 2 凹方向——高空十字与地面中央十字凸头刚好反向 180°，左侧十字与地面中央十字同向。',
+    crossTip: '含 3 块绿十字（第 1 块高空、第 16 块地面中央、第 20 块左侧地面）：逐步拖动滑块可清楚看见每一处十字的 4 口凹凸方向。'
+  },
+  {
+    id: 'hard3', diff: 'hard', diffLabel: '困难 3',
+    title: '六面全向反重力魔方堡垒',
+    subtitle: '全部 5 种积木全上阵 · 一圈走遍三维全部 6 个法向面',
+    start: { v: [0,0,0], T: [0,0,-1], N: [0,1,0] },
+    tokens: ['X','R','BR','Y','BR','R','G','BR','G','G','X','G','R','G','R','BL','R','G','R','G','X','R','Y','G','Y','R','X','G','G','BL','G','BL','G','BL','G','G'],
+    cam: { yaw: 0.62, pitch: 0.42, distScale: 2.25 },
+    carSpeed: 4.3,
+    guide: '<strong>拼装要点</strong>：左塔「前墙爬升 → 蓝右 → 黄外弯包外角切右墙 → 蓝右俯冲」；右塔「后墙爬升 → 4 格高空倒挂蓝左 90° → 左墙俯冲」；两座十字间由「红-黄-1绿-黄-红」拱桥连接，4 处落地极稳固。',
+    crossTip: '含 2 块绿十字且用满 8 块红内弯：开启「新块悬停对齐」一步步照着凸头(红)插凹口(灰蓝)拼接即可零失误。'
+  },
+  {
+    id: 'hard4', diff: 'hard', diffLabel: '困难 4',
+    title: '双峰穿花立交过山车',
+    subtitle: '两座 3 格高连绵驼峰桥 · 底层 S 形游龙连钻双桥洞',
+    start: { v: [0,0,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['R','G','Y','G','G','G','Y','G','R','R','G','Y','G','G','G','Y','G','R','BL','G','BL','G','G','BL','G','G','G','G','BR','G','G','G','G','BR','G','G','G','BL','G','G','BL','BL'],
+    cam: { yaw: 0.48, pitch: 0.44, distScale: 2.15 },
+    carSpeed: 4.5,
+    guide: '<strong>拼装要点</strong>：前段连续拼出两座完全对称的 3 格高拱桥（每座：红内 → 1绿 → 黄外 → 3绿 → 黄外 → 1绿 → 红内）；落地后绕向后方，S 形回程车道先向南钻过右桥洞，再大弯向北钻过左桥洞合龙。',
+    crossTip: '无绿十字纯单环立体编织，零撞口风险！3 处大底盘支脚稳稳落地，非常适合进阶练手。'
+  },
+  {
+    id: 'hard5', diff: 'hard', diffLabel: '困难 5',
+    title: '四壁盘旋峡谷魔塔',
+    subtitle: '5 种积木全登场 · 3 块黄外弯连续包转 6 格高四面悬崖外壁',
+    start: { v: [0,0,0], T: [0,0,-1], N: [0,1,0] },
+    tokens: ['X','R','BR','G','Y','BL','BR','Y','G','G','G','Y','BR','G','G','G','R','BL','G','BL','G','G','X','G','G','BR','G','BR','G','BR','G','G'],
+    cam: { yaw: 0.68, pitch: 0.42, distScale: 2.30 },
+    carSpeed: 4.2,
+    guide: '<strong>拼装要点</strong>：从中央地面十字垂直冲上前墙 → 蓝右拐弯 → 黄外弯包外角切上右墙 → 在右墙用蓝左+蓝右爬升至 6 格高 → 连用两块黄外弯依次包过北墙与西墙 → 蓝右俯冲落地绕回十字 8 字区。',
+    crossTip: '仅含 1 块地面绿十字，5 种积木全用上且遍历 5 个三维朝向；点「展开看全部凸凹」可清晰核对 3 处黄外弯包角接法。'
+  },
+  {
+    id: 'hard6', diff: 'hard', diffLabel: '困难 6',
+    title: '倒挂穹顶 U 形天桥过山车',
+    subtitle: '4 格高空完整倒挂长天桥 · 天花板头朝下 180° 大掉头 + 双十字底座',
+    start: { v: [0,0,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['X','G','R','G','R','G','G','G','BL','G','BL','G','G','G','R','G','R','G','X','G','G','BR','G','BR','G','BR','G','G','X','G','G','G','X','G','G','BR','G','BR','G','BR','G','G'],
+    cam: { yaw: 0.72, pitch: 0.40, distScale: 2.28 },
+    carSpeed: 4.4,
+    guide: '<strong>拼装要点</strong>：底座由 2 块绿十字带两座对称耳环稳固锚定；小车加速后经「红内 → 1绿 → 红内」垂直翻上 4 格倒挂天桥，头朝下连过 3 绿 → 倒挂 180° U 形蓝弯掉头 → 倒挂 3 绿再俯冲翻转回正。',
+    crossTip: '含 2 块地面绿十字：两块十字均在底座直线串联，开启「新块悬停对齐」逐块按红凸插灰蓝凹即可一次闭合。'
+  },
+  {
+    id: 'master1', diff: 'master', diffLabel: '极难 1',
+    title: '双正交 360° 倒挂云霄飞车',
+    subtitle: '用满 8 块红内弯 · 4格+5格双垂直大回环正交凌空 + 三十字底座',
+    start: { v: [0,0,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['X','G','G','R','G','R','BL','G','BR','R','G','R','X','G','G','BL','G','BL','G','BL','G','G','X','G','G','G','X','G','G','R','G','G','R','BR','G','BL','R','G','G','R','X','G','G','BR','G','BR','G','BR','G','G','X','G','G','G'],
+    cam: { yaw: 0.72, pitch: 0.40, distScale: 2.22 },
+    carSpeed: 4.8,
+    guide: '<strong>拼装要点</strong>：底座为 3 块绿十字呈 L 形互锁（主十字在中央，东北、西南各带一座 8 字耳环），随后立起东西向 4 格高 360° 倒挂回环与南北向 5 格高 360° 倒挂回环；两座倒挂穹顶各用 2 块双面蓝弯做高空 S 形侧移变道。',
+    crossTip: '用满 8 块红内弯 + 3 块绿十字，遍历全部 6 个三维朝向：请开启「展开看全部凸凹」核对 3 块十字的红凸/灰蓝凹方向。'
+  },
+  {
+    id: 'master2', diff: 'master', diffLabel: '极难 2',
+    title: '双绝壁四十字立交双子塔',
+    subtitle: '用满 4 块绿十字 · 两座 90° 竖直立墙十字大回环 + 跨线天桥',
+    start: { v: [0,0,0], T: [0,0,-1], N: [0,1,0] },
+    tokens: ['X','G','R','G','X','G','BR','BR','BR','G','X','G','BL','R','G','X','G','BL','G','G','G','G','R','G','X','G','BR','BR','BR','G','X','G','BL','R','G','G','X','G','G','X','G','BL','G','G','G','G','BL','G','G','G','BL','R','Y','G','Y','R'],
+    cam: { yaw: 0.65, pitch: 0.42, distScale: 2.25 },
+    carSpeed: 4.8,
+    guide: '<strong>拼装要点</strong>：两座正交 90° 的竖直悬崖绝壁各嵌有 1 块立墙绿十字（小车在 90° 竖直墙面上直接十字交叉回转！），底部 2 块地面十字横向串联，南侧用「红-黄-1绿-黄-红」小拱桥凌空跨越下层车道闭环。',
+    crossTip: '用满全部 4 块绿十字（2 块地面水平 + 2 块 90° 竖直立墙）且 5 种积木全登场：拖动步骤滑块停在立墙十字处旋转 3D 核对四口凸凹。'
+  },
+  {
+    id: 'master3', diff: 'master', diffLabel: '极难 3',
+    title: '三层叠罗汉摩天大满贯塔',
+    subtitle: '63 块立体旗舰 · 用满 8 黄 8 红 · 底/中/顶三层垂直叠罗汉',
+    start: { v: [-5,0,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['R','G','Y','R','G','Y','G','G','G','Y','G','R','Y','G','R','G','BL','G','G','G','G','BL','R','Y','G','Y','R','BL','R','G','Y','G','G','G','G','G','G','G','Y','G','R','BL','BL','G','G','G','G','BL','G','X','G','BL','BL','BL','G','X','G','BL','G','G','G','G','BL','BL'],
+    cam: { yaw: 0.70, pitch: 0.46, distScale: 2.22 },
+    carSpeed: 5.2,
+    guide: '<strong>拼装要点</strong>：中央轴线垂直叠出三层立体通道——底层 y=0 绿十字、二层 y=3 南北跨桥、三层 y=6 东西阶梯摩天桥（连升两级再连降两级）；外加东北侧翼高速拱桥，4 处大底盘支墩稳固落地。',
+    crossTip: '全部 8 块黄外弯 + 全部 8 块红内弯满编上阵！先铺好底层含中央十字的四象限底座，再架二层跨桥，最后架起三层阶梯摩天顶桥。'
+  },
+  {
+    id: 'master4', diff: 'master', diffLabel: '极难 4',
+    title: '倒挂穹顶三十字宫殿',
+    subtitle: '高空 y=4 倒挂反重力绿十字正压地面绿十字 · 用满 8 块红内弯',
+    start: { v: [0,4,0], T: [1,0,0], N: [0,-1,0] },
+    tokens: ['X','G','G','BR','R','G','R','BR','G','G','X','G','BR','G','X','BR','BL','R','G','R','G','G','G','G','G','G','X','G','G','BL','R','G','R','BL','G','G','X','G','BL','G','X','BL','BR','R','G','R','G','G','G','G','G','G'],
+    cam: { yaw: 0.72, pitch: 0.36, distScale: 2.24 },
+    carSpeed: 4.8,
+    guide: '<strong>拼装要点</strong>：本款最大亮点是将 1 块绿色十字<strong>彻底倒挂</strong>在 y=4 高空穹顶正中央（轨道面朝下），正压 y=0 地面中央绿十字！四角各以 2 块红内弯拱脚撑地，再串联西北角第 3 块地面绿十字形成双层闭环宫殿。',
+    crossTip: '含 3 块绿十字（高空倒挂顶 1 块 + 地面中央 1 块 + 西北角 1 块）并用满 8 块红内弯：请点「展开看全部凸凹」从底部仰视核对倒挂十字的四口凹凸方向。'
+  },
+  {
+    id: 'master5', diff: 'master', diffLabel: '极难 5',
+    title: '四面正交十字立方体',
+    subtitle: '用满 4 块十字 · 分处 4 个不同三维平面（底 +Y / 北墙 +Z / 东墙 -X / 倒挂顶 -Y）',
+    start: { v: [0,0,0], T: [0,0,-1], N: [0,1,0] },
+    tokens: ['X','G','G','G','R','G','X','G','BR','BR','BR','G','X','G','G','BL','R','G','G','G','G','G','G','BL','G','G','G','G','G','G','R','G','X','G','BR','BR','BR','G','X','G','G','BL','R','G','G','G','X','G','R','G','R','G','X','G','BR','BR','BR','G','X','G','R','G','R','G'],
+    cam: { yaw: 0.72, pitch: 0.36, distScale: 2.26 },
+    carSpeed: 5.0,
+    guide: '<strong>拼装要点</strong>：4 块绿十字全部面向不同空间维度——底层 y=0 地面水平十字、北侧 6 格高竖直立墙十字、东侧 6 格高竖直立墙十字、以及 y=4 高空倒挂天花板十字！小车一圈遍历全部 6 个三维法向面，每座高塔独立落地极稳固。',
+    crossTip: '同时用满 4 块绿十字 + 8 块红内弯（60 块总成）：建议开着「新块悬停对齐」分 4 段搭建（北墙塔 → 东墙塔 → 倒挂顶塔 → 地面十字合龙）。'
+  },
+  {
+    id: 'master6', diff: 'master', diffLabel: '极难 6',
+    title: '满配双层三交叉终极赛车城',
+    subtitle: '77 块全场最大体量（占全套 89.5%） · 8 黄满 + 8 红满 + 双层重叠十字',
+    start: { v: [0,3,0], T: [1,0,0], N: [0,1,0] },
+    tokens: ['X','G','BL','Y','G','R','BR','R','Y','G','Y','R','BR','G','G','BR','G','G','G','G','G','G','G','G','G','X','G','BR','G','X','G','G','BR','BR','R','G','Y','G','G','G','X','G','BR','Y','G','R','BL','R','Y','G','Y','R','BL','G','G','BL','G','G','G','G','G','G','G','G','G','X','G','BL','G','X','G','G','BL','BL','R','G','Y','G','G','G'],
+    cam: { yaw: 0.72, pitch: 0.50, distScale: 2.22 },
+    carSpeed: 5.5,
+    guide: '<strong>拼装要点</strong>：在双层三十字立交核心外围对称增设东北、西南两座 y=2 高速拱桥与加长直道，动用 77 块积木（蓝 14 / 绿 44 / 十字 3 / 黄 8 满 / 红 8 满），4 处大底盘支墩共 84 格落地，视觉气势和行驶时长双双拉满。',
+    crossTip: '全套 86 块仅剩 9 块备用！3 块绿十字布局与困难 2 一致（高空中央与地面中央反向 180°，西北角与地面中央同向），开启「展开看全部凸凹」即可轻松校对。'
+  }
+];
+
+// =========================================================
+// WebGL 3D Engine with Realistic 3D Plugs (凸) & Sockets (凹)
+// =========================================================
+const vAdd = (a,b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const vSub = (a,b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const vMul = (a,s) => [a[0]*s, a[1]*s, a[2]*s];
+const vCross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const vDot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const vLen = a => Math.hypot(a[0], a[1], a[2]);
+const vNorm = a => { const l = vLen(a) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+
+function mul4(a, b) {
+  const out = new Float32Array(16);
+  for (let c=0; c<4; c++)
+    for (let r=0; r<4; r++)
+      out[c*4+r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
+  return out;
+}
+function perspective(fov, aspect, near, far) {
+  const f = 1 / Math.tan(fov * 0.5), nf = 1 / (near - far);
+  return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+}
+function lookAt(eye, target, up) {
+  const z = vNorm(vSub(eye, target)), x = vNorm(vCross(up, z)), y = vCross(z, x);
+  return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -vDot(x,eye),-vDot(y,eye),-vDot(z,eye),1]);
+}
+function makeTransform(pivot, scale, offset) {
+  // M(p) = pivot + (p - pivot)*scale + offset = p*scale + pivot*(1-scale) + offset
+  const tx = pivot[0] * (1 - scale) + offset[0];
+  const ty = pivot[1] * (1 - scale) + offset[1];
+  const tz = pivot[2] * (1 - scale) + offset[2];
+  return new Float32Array([
+    scale, 0, 0, 0,
+    0, scale, 0, 0,
+    0, 0, scale, 0,
+    tx, ty, tz, 1
+  ]);
+}
+const IDENT4 = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+
+class MeshBuilder {
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.sid = []; }
+  get vertCount() { return this.pos.length / 3; }
+  tri(a, b, c, color, sid) {
+    const n = vNorm(vCross(vSub(b, a), vSub(c, a)));
+    this.pos.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+    this.nor.push(n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2]);
+    this.col.push(color[0],color[1],color[2], color[0],color[1],color[2], color[0],color[1],color[2]);
+    this.sid.push(sid, sid, sid);
+  }
+  quad(a, b, c, d, color, sid) { this.tri(a,b,c,color,sid); this.tri(a,c,d,color,sid); }
+  box(O, e1, e2, e3, x0, x1, y0, y1, z0, z1, color, sid) {
+    const P = (x,y,z) => [O[0]+e1[0]*x+e2[0]*y+e3[0]*z, O[1]+e1[1]*x+e2[1]*y+e3[1]*z, O[2]+e1[2]*x+e2[2]*y+e3[2]*z];
+    const p000=P(x0,y0,z0), p100=P(x1,y0,z0), p110=P(x1,y1,z0), p010=P(x0,y1,z0);
+    const p001=P(x0,y0,z1), p101=P(x1,y0,z1), p111=P(x1,y1,z1), p011=P(x0,y1,z1);
+    this.quad(p001,p101,p111,p011,color,sid); this.quad(p100,p000,p010,p110,color,sid);
+    this.quad(p010,p011,p111,p110,color,sid); this.quad(p000,p100,p101,p001,color,sid);
+    this.quad(p100,p110,p111,p101,color,sid); this.quad(p000,p001,p011,p010,color,sid);
+  }
+  prism(O, e1, e2, e3, inPts, outPts, z0, z1, color, sid) {
+    const P = (pt,z) => [O[0]+e1[0]*pt[0]+e2[0]*pt[1]+e3[0]*z, O[1]+e1[1]*pt[0]+e2[1]*pt[1]+e3[1]*z, O[2]+e1[2]*pt[0]+e2[2]*pt[1]+e3[2]*z];
+    const n = inPts.length - 1;
+    for (let i=0; i<n; i++) {
+      const i0a=P(inPts[i],z0), i1a=P(inPts[i+1],z0), o0a=P(outPts[i],z0), o1a=P(outPts[i+1],z0);
+      const i0b=P(inPts[i],z1), i1b=P(inPts[i+1],z1), o0b=P(outPts[i],z1), o1b=P(outPts[i+1],z1);
+      this.quad(i0a,o0a,o1a,i1a,color,sid); this.quad(i0b,i1b,o1b,o0b,color,sid);
+      this.quad(i0a,i1a,i1b,i0b,color,sid); this.quad(o0a,o0b,o1b,o1a,color,sid);
+    }
+    this.quad(P(inPts[0],z0),P(inPts[0],z1),P(outPts[0],z1),P(outPts[0],z0),color,sid);
+    this.quad(P(inPts[n],z0),P(outPts[n],z0),P(outPts[n],z1),P(inPts[n],z1),color,sid);
+  }
+  // 3D Octagonal Male Plug (凸头) protruding along outward normal `dir`
+  plug(facePos, dir, up, bodyCol, sid) {
+    const right = vCross(dir, up);
+    // Protruding hexagonal/octagonal shaft matching real connector
+    this.box(facePos, dir, up, right, -0.04, 0.145, -0.145, 0.145, -0.195, 0.195, bodyCol, sid);
+    // Chamfered outer collar & top keyway rib
+    this.box(facePos, dir, up, right, -0.02, 0.135, 0.145, 0.178, -0.075, 0.075, bodyCol, sid);
+    this.box(facePos, dir, up, right, -0.02, 0.135, -0.178, -0.145, -0.075, 0.075, bodyCol, sid);
+    // High-visibility coral-red plug tip cap so every male plug stands out immediately
+    this.box(facePos, dir, up, right, 0.142, 0.178, -0.132, 0.132, -0.180, 0.180, C.PLUG_CAP, sid);
+    // Subtle top track-edge red notch indicator visible even from bird's-eye view
+    this.box(facePos, dir, up, right, -0.10, -0.015, 0.455, 0.515, -0.09, 0.09, C.PLUG_CAP, sid);
+  }
+  // 3D Octagonal Female Socket (凹口) flush on face with outward normal `dir`
+  socket(facePos, dir, up, sid) {
+    const right = vCross(dir, up);
+    // Light-gray real octagonal housing rim (4 frame bars leaving dark cavity inside)
+    this.box(facePos, dir, up, right, -0.035, 0.008,  0.145, 0.215, -0.255, 0.255, C.SOCK_RIM, sid);
+    this.box(facePos, dir, up, right, -0.035, 0.008, -0.215,-0.145, -0.255, 0.255, C.SOCK_RIM, sid);
+    this.box(facePos, dir, up, right, -0.035, 0.008, -0.145, 0.145, -0.255,-0.185, C.SOCK_RIM, sid);
+    this.box(facePos, dir, up, right, -0.035, 0.008, -0.145, 0.145,  0.185, 0.255, C.SOCK_RIM, sid);
+    // Cyan inner ring accent for unmistakable female socket identification
+    this.box(facePos, dir, up, right, -0.032, 0.012,  0.125, 0.155, -0.205, 0.205, C.SOCK_ACC, sid);
+    this.box(facePos, dir, up, right, -0.032, 0.012, -0.155,-0.125, -0.205, 0.205, C.SOCK_ACC, sid);
+    this.box(facePos, dir, up, right, -0.032, 0.012, -0.125, 0.125, -0.205,-0.172, C.SOCK_ACC, sid);
+    this.box(facePos, dir, up, right, -0.032, 0.012, -0.125, 0.125,  0.172, 0.205, C.SOCK_ACC, sid);
+    // Deep recessed dark cavity
+    this.box(facePos, dir, up, right, -0.04, 0.004, -0.125, 0.125, -0.172, 0.172, C.SOCK_HOLE, sid);
+    // Subtle top track-edge cyan notch indicator visible from bird's-eye view
+    this.box(facePos, dir, up, right, -0.10, -0.015, 0.455, 0.515, -0.09, 0.09, C.SOCK_ACC, sid);
+  }
+}
+
+const C = {
+  G_BODY:[0.16,0.57,0.42], G_RAIL:[0.26,0.75,0.56], G_SLOT:[0.09,0.34,0.25], G_HOLE:[0.06,0.16,0.12],
+  X_BODY:[0.12,0.63,0.46], X_RAIL:[0.40,0.93,0.70], X_SLOT:[0.07,0.36,0.27],
+  B_BODY:[0.13,0.25,0.58], B_RAIL:[0.28,0.48,0.90],
+  Y_BODY:[0.95,0.71,0.09], Y_RAIL:[1.00,0.87,0.35], Y_HOLE:[0.58,0.38,0.02],
+  R_BODY:[0.84,0.18,0.17], R_RAIL:[0.98,0.42,0.39], R_HOLE:[0.40,0.06,0.06],
+  PLUG_CAP:[1.00,0.30,0.31], SOCK_RIM:[0.74,0.78,0.84], SOCK_ACC:[0.22,0.76,0.98], SOCK_HOLE:[0.06,0.09,0.14],
+  CAR_BODY:[0.95,0.97,1.00], CAR_CAB:[0.14,0.20,0.30], CAR_GLOW:[0.05,0.88,0.98],
+  CAR_HEAD:[1.00,0.90,0.38], CAR_TAIL:[1.00,0.22,0.32], CAR_WHEEL:[0.12,0.13,0.16]
+};
+const LABELS = { G:'绿色单轨直块', X:'绿色十字轨道', BL:'蓝色双面左弯', BR:'蓝色双面右弯', Y:'黄色1/4圆外弯', R:'红色1/4圆内弯' };
+
+function buildTrackData(CFG) {
+  // Pass 1: Collect both orthogonal traversal directions for every Cross (X)
+  const crossDirs = new Map();
+  {
+    let v = CFG.start.v.slice(), T = CFG.start.T.slice(), N = CFG.start.N.slice();
+    for (let i=0; i<CFG.tokens.length; i++) {
+      const tok = CFG.tokens[i];
+      if (tok === 'X') {
+        const key = v.join(',');
+        if (!crossDirs.has(key)) crossDirs.set(key, []);
+        crossDirs.get(key).push({ T: T.slice(), N: N.slice() });
+      }
+      if (tok === 'G' || tok === 'X') { v = vAdd(v, T); }
+      else if (tok === 'Y') { const nT = vMul(N,-1); N = T; T = nT; v = vAdd(v, T); }
+      else if (tok === 'R') { const v2 = vAdd(vAdd(v,T),N); const nT = N; N = vMul(T,-1); T = nT; v = vAdd(v2, T); }
+      else { const S = tok==='BL'?vCross(N,T):vCross(T,N); const v2 = vAdd(vAdd(v,T),S); T = S; v = vAdd(v2, S); }
+    }
+  }
+
+  // Pass 2: Build 3D block meshes + exact plugs & sockets + per-block draw metadata
+  let v = CFG.start.v.slice(), T = CFG.start.T.slice(), N = CFG.start.N.slice();
+  const seenCross = new Set(), mb = new MeshBuilder(), pathSegs = [], blocks = [];
+  const counts = { B:0, G:0, X:0, Y:0, R:0 };
+  let totalLen = 0, uniqueIdx = 0;
+  let minB = [1e9,1e9,1e9], maxB = [-1e9,-1e9,-1e9];
+  const expand = p => { for (let k=0;k<3;k++) { if (p[k]<minB[k]) minB[k]=p[k]; if (p[k]>maxB[k]) maxB[k]=p[k]; } };
+
+  for (let i=0; i<CFG.tokens.length; i++) {
+    const tok = CFG.tokens[i], B = vCross(T, N), M = [v[0]+0.5, v[1]+0.5, v[2]+0.5];
+    const Pin = vAdd(vSub(M, vMul(T, 0.5)), vMul(N, 0.5));
+    const inFace = vSub(M, vMul(T, 0.5));
+    const inDir = vMul(T, -1);
+    let nextV, nextT, nextN, arcLen, solids;
+
+    if (tok === 'G' || tok === 'X') {
+      solids = [v]; nextV = vAdd(v, T); nextT = T; nextN = N; arcLen = 1.0;
+      let skip = false;
+      if (tok === 'X') { const key = v.join(','); if (seenCross.has(key)) skip = true; else seenCross.add(key); }
+      if (!skip) {
+        uniqueIdx++; counts[tok]++;
+        const vStart = mb.vertCount;
+        if (tok === 'G') {
+          mb.box(M,T,N,B,-0.475,0.475,-0.475,0.44,-0.475,0.475,C.G_BODY,uniqueIdx);
+          mb.box(M,T,N,B,-0.475,0.475,0.44,0.498,-0.34,-0.22,C.G_RAIL,uniqueIdx);
+          mb.box(M,T,N,B,-0.475,0.475,0.44,0.498,0.22,0.34,C.G_RAIL,uniqueIdx);
+          mb.box(M,T,N,B,-0.475,0.475,0.435,0.46,-0.22,0.22,C.G_SLOT,uniqueIdx);
+          for (let k=0;k<6;k++) { const x0=-0.41+k*0.15; mb.box(M,T,N,B,x0,x0+0.07,0.45,0.502,-0.17,0.17,C.G_RAIL,uniqueIdx); }
+          mb.box(M,T,N,B,-0.26,0.26,-0.22,0.20,0.475,0.492,C.G_RAIL,uniqueIdx);
+          mb.box(M,T,N,B,-0.26,0.26,-0.22,0.20,-0.492,-0.475,C.G_RAIL,uniqueIdx);
+          mb.box(M,T,N,B,-0.065,0.065,-0.075,0.055,0.49,0.503,C.G_HOLE,uniqueIdx);
+          mb.box(M,T,N,B,-0.065,0.065,-0.075,0.055,-0.503,-0.49,C.G_HOLE,uniqueIdx);
+          // Socket on -T face, Plug on +T face
+          mb.socket(inFace, inDir, N, uniqueIdx);
+          mb.plug(vAdd(M, vMul(T, 0.5)), T, N, C.G_BODY, uniqueIdx);
+        } else {
+          mb.box(M,T,N,B,-0.475,0.475,-0.475,0.44,-0.475,0.475,C.X_BODY,uniqueIdx);
+          for (const sx of [-1,1]) for (const sz of [-1,1])
+            mb.box(M,T,N,B,sx>0?0.23:-0.47,sx>0?0.47:-0.23,0.44,0.50,sz>0?0.23:-0.47,sz>0?0.47:-0.23,C.X_BODY,uniqueIdx);
+          mb.box(M,T,N,B,-0.475,0.475,0.435,0.46,-0.22,0.22,C.X_SLOT,uniqueIdx);
+          mb.box(M,T,N,B,-0.22,0.22,0.435,0.46,-0.475,0.475,C.X_SLOT,uniqueIdx);
+          for (const off of [-0.39,-0.26,0.20,0.33]) {
+            mb.box(M,T,N,B,off,off+0.065,0.45,0.505,-0.17,0.17,C.X_RAIL,uniqueIdx);
+            mb.box(M,T,N,B,-0.17,0.17,0.45,0.505,off,off+0.065,C.X_RAIL,uniqueIdx);
+          }
+          mb.box(M,T,N,B,-0.14,0.14,0.45,0.505,-0.14,0.14,C.X_RAIL,uniqueIdx);
+          // Real Cross: 2 adjacent Plugs (+T1, +T2) and 2 adjacent Sockets (-T1, -T2) -> opposite faces ALWAYS 1 socket + 1 plug!
+          const passes = crossDirs.get(v.join(',')) || [{ T, N }];
+          for (const ps of passes) {
+            mb.socket(vSub(M, vMul(ps.T, 0.5)), vMul(ps.T, -1), ps.N, uniqueIdx);
+            mb.plug(vAdd(M, vMul(ps.T, 0.5)), ps.T, ps.N, C.X_BODY, uniqueIdx);
+          }
+        }
+        blocks.push({
+          sid: uniqueIdx, tok, label: LABELS[tok],
+          vStart, vCount: mb.vertCount - vStart,
+          pivot: M.slice(), explodeScale: 0.78, pullDir: T.slice(),
+          hint: tok === 'X'
+            ? '绿色十字：2个红凸头相邻90° · 2个灰蓝凹口相邻90°（对向直线严格一凹一凸）'
+            : '灰蓝凹口套入前块红凸头，前端伸出红凸头接下一块'
+        });
+      }
+    } else if (tok === 'Y') {
+      solids = [v]; nextT = vMul(N, -1); nextN = T; nextV = vAdd(v, nextT); arcLen = Math.PI*0.5;
+      uniqueIdx++; counts.Y++;
+      const vStart = mb.vertCount;
+      const segs=12, inPts=[], outPts=[], gIn=[], gOut=[];
+      for (let s=0;s<=segs;s++) {
+        const th=(s/segs)*Math.PI*0.5, sn=Math.sin(th), cs=Math.cos(th);
+        inPts.push([-0.48+0.04*sn,-0.48+0.04*cs]); outPts.push([-0.5+0.94*sn,-0.5+0.94*cs]);
+        gIn.push([-0.5+0.94*sn,-0.5+0.94*cs]); gOut.push([-0.5+1.00*sn,-0.5+1.00*cs]);
+      }
+      mb.prism(M,T,N,B,inPts,outPts,-0.475,0.475,C.Y_BODY,uniqueIdx);
+      mb.prism(M,T,N,B,gIn,gOut,-0.34,-0.22,C.Y_RAIL,uniqueIdx);
+      mb.prism(M,T,N,B,gIn,gOut,0.22,0.34,C.Y_RAIL,uniqueIdx);
+      for (let k=0;k<9;k++) {
+        const t0=((k+0.2)/9)*Math.PI*0.5, t1=((k+0.65)/9)*Math.PI*0.5;
+        mb.prism(M,T,N,B,[[-0.5+0.93*Math.sin(t0),-0.5+0.93*Math.cos(t0)],[-0.5+0.93*Math.sin(t1),-0.5+0.93*Math.cos(t1)]],
+          [[-0.5+1.005*Math.sin(t0),-0.5+1.005*Math.cos(t0)],[-0.5+1.005*Math.sin(t1),-0.5+1.005*Math.cos(t1)]],-0.17,0.17,C.Y_RAIL,uniqueIdx);
+      }
+      mb.box(M,T,N,B,-0.15,-0.01,-0.15,-0.01,0.475,0.495,C.Y_HOLE,uniqueIdx);
+      mb.box(M,T,N,B,-0.15,-0.01,-0.15,-0.01,-0.495,-0.475,C.Y_HOLE,uniqueIdx);
+      // Socket on -T face (up=N), Plug on -N face (up=T)
+      mb.socket(inFace, inDir, N, uniqueIdx);
+      mb.plug(vSub(M, vMul(N, 0.5)), vMul(N, -1), T, C.Y_BODY, uniqueIdx);
+      blocks.push({
+        sid: uniqueIdx, tok, label: LABELS.Y,
+        vStart, vCount: mb.vertCount - vStart,
+        pivot: M.slice(), explodeScale: 0.78, pullDir: T.slice(),
+        hint: '灰蓝凹口套入前块红凸头，外弧拐 90° 后末端伸出红凸头（公母反了可左右翻转180°）'
+      });
+    } else if (tok === 'R') {
+      const v1=vAdd(v,T), v2=vAdd(v1,N); solids=[v,v1,v2];
+      nextT = N; nextN = vMul(T, -1); nextV = vAdd(v2, N); arcLen = Math.PI*0.5;
+      uniqueIdx++; counts.R++;
+      const vStart = mb.vertCount;
+      const segs=14, inPts=[], outPts=[], rIn=[], rOut=[];
+      for (let s=0;s<=segs;s++) {
+        const th=(s/segs)*Math.PI*0.5, sn=Math.sin(th), cs=Math.cos(th);
+        const rBack=1.975/Math.pow(Math.pow(sn,3.6)+Math.pow(cs,3.6),1/3.6);
+        inPts.push([-0.5+1.06*sn,1.5-1.06*cs]); outPts.push([-0.5+rBack*sn,1.5-rBack*cs]);
+        rIn.push([-0.5+1.00*sn,1.5-1.00*cs]); rOut.push([-0.5+1.065*sn,1.5-1.065*cs]);
+      }
+      mb.prism(M,T,N,B,inPts,outPts,-0.475,0.475,C.R_BODY,uniqueIdx);
+      mb.prism(M,T,N,B,rIn,rOut,-0.34,-0.22,C.R_RAIL,uniqueIdx);
+      mb.prism(M,T,N,B,rIn,rOut,0.22,0.34,C.R_RAIL,uniqueIdx);
+      for (let k=0;k<11;k++) {
+        const t0=((k+0.2)/11)*Math.PI*0.5, t1=((k+0.65)/11)*Math.PI*0.5;
+        mb.prism(M,T,N,B,[[-0.5+0.995*Math.sin(t0),1.5-0.995*Math.cos(t0)],[-0.5+0.995*Math.sin(t1),1.5-0.995*Math.cos(t1)]],
+          [[-0.5+1.065*Math.sin(t0),1.5-1.065*Math.cos(t0)],[-0.5+1.065*Math.sin(t1),1.5-1.065*Math.cos(t1)]],-0.17,0.17,C.R_RAIL,uniqueIdx);
+      }
+      for (const [hx,hy] of [[0,0],[0.95,0.05],[1,1]]) {
+        mb.box(M,T,N,B,hx-0.07,hx+0.07,hy-0.07,hy+0.07,0.475,0.495,C.R_HOLE,uniqueIdx);
+        mb.box(M,T,N,B,hx-0.07,hx+0.07,hy-0.07,hy+0.07,-0.495,-0.475,C.R_HOLE,uniqueIdx);
+      }
+      // Socket on -T face (up=N), Plug on +N face at M + T + 1.5*N (up=-T)
+      mb.socket(inFace, inDir, N, uniqueIdx);
+      mb.plug(vAdd(vAdd(M, T), vMul(N, 1.5)), N, vMul(T, -1), C.R_BODY, uniqueIdx);
+      blocks.push({
+        sid: uniqueIdx, tok, label: LABELS.R,
+        vStart, vCount: mb.vertCount - vStart,
+        pivot: vAdd(M, T), explodeScale: 0.92, pullDir: T.slice(),
+        hint: '灰蓝凹口套入前块红凸头，内弧上拐 90° 后末端伸出红凸头（公母反了可左右翻转180°）'
+      });
+    } else {
+      const S = tok === 'BL' ? vCross(N, T) : vCross(T, N);
+      const v1=vAdd(v,T), v2=vAdd(v1,S); solids=[v,v1,v2];
+      nextT = S; nextN = N; nextV = vAdd(v2, S); arcLen = 1.5*Math.PI*0.5;
+      uniqueIdx++; counts.B++;
+      const vStart = mb.vertCount;
+      const segs=14, inPts=[], outPts=[], r1a=[], r1b=[], r2a=[], r2b=[];
+      for (let s=0;s<=segs;s++) {
+        const th=(s/segs)*Math.PI*0.5, sn=Math.sin(th), cs=Math.cos(th);
+        const pt=r=>[-0.5+r*sn,1.5-r*cs];
+        inPts.push(pt(1.03)); outPts.push(pt(1.97));
+        r1a.push(pt(1.16)); r1b.push(pt(1.28)); r2a.push(pt(1.72)); r2b.push(pt(1.84));
+      }
+      mb.prism(M,T,S,N,inPts,outPts,-0.44,0.44,C.B_BODY,uniqueIdx);
+      for (const sg of [1,-1]) {
+        const z0=sg>0?0.44:-0.50, z1=sg>0?0.50:-0.44;
+        mb.prism(M,T,S,N,r1a,r1b,z0,z1,C.B_RAIL,uniqueIdx);
+        mb.prism(M,T,S,N,r2a,r2b,z0,z1,C.B_RAIL,uniqueIdx);
+        for (let k=0;k<12;k++) {
+          const t0=((k+0.2)/12)*Math.PI*0.5, t1=((k+0.62)/12)*Math.PI*0.5;
+          mb.prism(M,T,S,N,[[-0.5+1.33*Math.sin(t0),1.5-1.33*Math.cos(t0)],[-0.5+1.33*Math.sin(t1),1.5-1.33*Math.cos(t1)]],
+            [[-0.5+1.67*Math.sin(t0),1.5-1.67*Math.cos(t0)],[-0.5+1.67*Math.sin(t1),1.5-1.67*Math.cos(t1)]],z0,z1,C.B_RAIL,uniqueIdx);
+        }
+      }
+      // Socket on -T face (up=N), Plug on +S face at M + T + 1.5*S (up=N)
+      mb.socket(inFace, inDir, N, uniqueIdx);
+      mb.plug(vAdd(vAdd(M, T), vMul(S, 1.5)), S, N, C.B_BODY, uniqueIdx);
+      blocks.push({
+        sid: uniqueIdx, tok, label: LABELS[tok],
+        vStart, vCount: mb.vertCount - vStart,
+        pivot: vAdd(M, T), explodeScale: 0.92, pullDir: T.slice(),
+        hint: '双面带轨：灰蓝凹口接前块红凸头；若手里公母相反，上下翻面180°即可保持弯向不变互换公母'
+      });
+    }
+    for (const sv of solids) { expand(sv); expand([sv[0]+1,sv[1]+1,sv[2]+1]); }
+    pathSegs.push({ tok, T, N, Pin, s0: totalLen, len: arcLen });
+    totalLen += arcLen;
+    v = nextV; T = nextT; N = nextN;
+  }
+
+  const center = [(minB[0]+maxB[0])*0.5, (minB[1]+maxB[1])*0.5, (minB[2]+maxB[2])*0.5];
+  const radius = Math.max(2.5, Math.hypot(maxB[0]-minB[0], maxB[1]-minB[1], maxB[2]-minB[2]) * 0.5);
+  return { track: mb, pathSegs, totalLen, blocks, counts, minB, maxB, center, radius, uniqueCount: uniqueIdx };
+}
+
+function sampleCarPose(data, dist) {
+  let d = ((dist % data.totalLen) + data.totalLen) % data.totalLen;
+  let seg = data.pathSegs[data.pathSegs.length - 1];
+  for (let i=0; i<data.pathSegs.length; i++)
+    if (d <= data.pathSegs[i].s0 + data.pathSegs[i].len) { seg = data.pathSegs[i]; break; }
+  const u = Math.max(0, Math.min(1, (d - seg.s0) / seg.len));
+  const { tok, T, N, Pin } = seg;
+  let P, Tu, Nu;
+  if (tok === 'G' || tok === 'X') { P = vAdd(Pin, vMul(T, u)); Tu = T; Nu = N; }
+  else if (tok === 'Y') {
+    const O = vSub(Pin, N), th = u*Math.PI*0.5, c=Math.cos(th), s=Math.sin(th);
+    Nu = vAdd(vMul(N, c), vMul(T, s)); Tu = vSub(vMul(T, c), vMul(N, s)); P = vAdd(O, Nu);
+  } else if (tok === 'R') {
+    const O = vAdd(Pin, N), th = u*Math.PI*0.5, c=Math.cos(th), s=Math.sin(th);
+    Nu = vSub(vMul(N, c), vMul(T, s)); Tu = vAdd(vMul(T, c), vMul(N, s)); P = vSub(O, Nu);
+  } else {
+    const S = tok === 'BL' ? vCross(N, T) : vCross(T, N);
+    const O = vAdd(Pin, vMul(S, 1.5)), th = u*Math.PI*0.5, c=Math.cos(th), s=Math.sin(th);
+    Tu = vAdd(vMul(T, c), vMul(S, s)); Nu = N;
+    P = vAdd(O, vMul(vAdd(vMul(S, -c), vMul(T, s)), 1.5));
+  }
+  const Bu = vCross(Tu, Nu);
+  return new Float32Array([Tu[0],Tu[1],Tu[2],0, Nu[0],Nu[1],Nu[2],0, Bu[0],Bu[1],Bu[2],0, P[0],P[1],P[2],1]);
+}
+
+const carMB = new MeshBuilder();
+{
+  const O=[0,0,0], eT=[1,0,0], eN=[0,1,0], eB=[0,0,1];
+  carMB.box(O,eT,eN,eB,-0.36,0.36,0.06,0.22,-0.25,0.25,C.CAR_BODY,1);
+  carMB.box(O,eT,eN,eB,-0.20,0.18,0.22,0.38,-0.19,0.19,C.CAR_CAB,1);
+  carMB.box(O,eT,eN,eB,-0.16,0.14,0.38,0.42,-0.11,0.11,C.CAR_GLOW,1);
+  carMB.box(O,eT,eN,eB,0.35,0.40,0.10,0.19,-0.20,-0.08,C.CAR_HEAD,1);
+  carMB.box(O,eT,eN,eB,0.35,0.40,0.10,0.19,0.08,0.20,C.CAR_HEAD,1);
+  carMB.box(O,eT,eN,eB,-0.40,-0.35,0.10,0.19,-0.20,0.20,C.CAR_TAIL,1);
+  for (const wx of [-0.22,0.22]) for (const wz of [-0.27,0.27])
+    carMB.box(O,eT,eN,eB,wx-0.09,wx+0.09,0.0,0.14,wz-0.05,wz+0.05,C.CAR_WHEEL,1);
+}
+
+const compiledCache = {};
+for (const tr of TRACKS) compiledCache[tr.id] = buildTrackData(tr);
+
+const canvas = document.getElementById('glCanvas');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+
+let meshProg, lineProg, locM, locL, carBuf;
+const glTrackCache = {};
+function makeBuf(arr) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+  return b;
+}
+
+if (gl) {
+  const compileShader = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+  const createProg = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); return p; };
+
+  meshProg = createProg(`
+    attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol; attribute float aSid;
+    uniform mat4 uVP; uniform mat4 uModel; uniform float uHighlightStep;
+    varying vec3 vNor; varying vec3 vCol; varying vec3 vWorld; varying float vHL;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorld = wp.xyz;
+      vNor = mat3(uModel) * aNor;
+      vCol = aCol;
+      vHL = (uHighlightStep > 0.5 && abs(aSid - uHighlightStep) < 0.4) ? 1.0 : 0.0;
+      gl_Position = uVP * wp;
+    }
+  `, `
+    precision mediump float;
+    varying vec3 vNor; varying vec3 vCol; varying vec3 vWorld; varying float vHL;
+    uniform vec3 uCamPos; uniform float uPulse;
+    void main() {
+      vec3 n = normalize(gl_FrontFacing ? vNor : -vNor);
+      vec3 l1 = normalize(vec3(0.55, 0.85, 0.62)), l2 = normalize(vec3(-0.68, 0.35, -0.50));
+      float d1 = max(dot(n, l1), 0.0), d2 = max(dot(n, l2), 0.0), hemi = 0.5 + 0.5 * n.y;
+      vec3 amb = mix(vec3(0.24, 0.25, 0.29), vec3(0.42, 0.44, 0.48), hemi);
+      float spec = pow(max(dot(n, normalize(l1 + normalize(uCamPos - vWorld))), 0.0), 36.0) * 0.28;
+      vec3 col = vCol * (amb + d1 * 0.68 + d2 * 0.24) + vec3(spec);
+      if (vHL > 0.5) col = mix(col, vec3(1.0, 0.96, 0.72), 0.16 + 0.16 * uPulse);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `);
+  lineProg = createProg(`attribute vec3 aPos; uniform mat4 uVP; void main(){ gl_Position = uVP * vec4(aPos, 1.0); }`,
+    `precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor = uColor; }`);
+
+  locM = {
+    aPos:gl.getAttribLocation(meshProg,'aPos'), aNor:gl.getAttribLocation(meshProg,'aNor'),
+    aCol:gl.getAttribLocation(meshProg,'aCol'), aSid:gl.getAttribLocation(meshProg,'aSid'),
+    uVP:gl.getUniformLocation(meshProg,'uVP'), uModel:gl.getUniformLocation(meshProg,'uModel'),
+    uHighlightStep:gl.getUniformLocation(meshProg,'uHighlightStep'),
+    uCamPos:gl.getUniformLocation(meshProg,'uCamPos'), uPulse:gl.getUniformLocation(meshProg,'uPulse')
+  };
+  locL = { aPos:gl.getAttribLocation(lineProg,'aPos'), uVP:gl.getUniformLocation(lineProg,'uVP'), uColor:gl.getUniformLocation(lineProg,'uColor') };
+
+  carBuf = { pos:makeBuf(carMB.pos), nor:makeBuf(carMB.nor), col:makeBuf(carMB.col), sid:makeBuf(carMB.sid), count:carMB.pos.length/3 };
+
+  for (const tr of TRACKS) {
+    const d = compiledCache[tr.id];
+    const gv = [], gy = d.minB[1] - 0.01;
+    const gx0=Math.floor(d.minB[0])-2, gx1=Math.ceil(d.maxB[0])+2, gz0=Math.floor(d.minB[2])-2, gz1=Math.ceil(d.maxB[2])+2;
+    for (let x=gx0;x<=gx1;x++) gv.push(x,gy,gz0,x,gy,gz1);
+    for (let z=gz0;z<=gz1;z++) gv.push(gx0,gy,z,gx1,gy,z);
+    glTrackCache[tr.id] = {
+      pos:makeBuf(d.track.pos), nor:makeBuf(d.track.nor), col:makeBuf(d.track.col), sid:makeBuf(d.track.sid),
+      count:d.track.pos.length/3, grid:makeBuf(gv), gridCount:gv.length/3
+    };
+  }
+}
+
+// =========================================================
+// App State & UI Wiring
+// =========================================================
+let curTrack = TRACKS[0];
+let curData = compiledCache[curTrack.id];
+let visibleStep = curData.uniqueCount;
+let carPlaying = true;
+let explodeMode = false;
+let floatCurrentBlock = true;
+let speedMult = 1;
+const speedSteps = [0.5, 1, 2];
+let speedIdx = 1;
+let carDist = 0;
+let autoBuildTimer = null;
+let yaw = curTrack.cam.yaw, pitch = curTrack.cam.pitch, dist = curData.radius * curTrack.cam.distScale;
+let target = curData.center.slice();
+let needsRender = true;
+
+const slider = document.getElementById('stepSlider');
+const readout = document.getElementById('stepReadout');
+const stepBadge = document.getElementById('stepBadge');
+const btnToggleCar = document.getElementById('btnToggleCar');
+const btnSpeed = document.getElementById('btnSpeed');
+const btnAutoBuild = document.getElementById('btnAutoBuild');
+const btnExplode = document.getElementById('btnExplode');
+const btnFloatStep = document.getElementById('btnFloatStep');
+
+function stopAutoBuild() {
+  if (autoBuildTimer) { clearInterval(autoBuildTimer); autoBuildTimer = null; }
+  btnAutoBuild.textContent = '自动搭建';
+  btnAutoBuild.classList.remove('btn-active');
+}
+
+function updateStepUI() {
+  slider.value = String(visibleStep);
+  if (visibleStep >= curData.uniqueCount) {
+    readout.textContent = `${curData.uniqueCount}/${curData.uniqueCount}`;
+    if (explodeMode) {
+      stepBadge.innerHTML = '<strong>展开接口模式</strong>：全图缝隙已拉开，所有红色凸头与灰蓝凹口一一对应';
+      stepBadge.classList.remove('hidden');
+    } else {
+      stepBadge.classList.add('hidden');
+    }
+  } else {
+    const b = curData.blocks[visibleStep - 1];
+    readout.textContent = `${visibleStep}/${curData.uniqueCount}`;
+    stepBadge.innerHTML = `<strong>第 ${visibleStep} 块：${b.label}</strong><br/><span style="color:#cbd5e1;">${b.hint}</span>`;
+    stepBadge.classList.remove('hidden');
+  }
+  needsRender = true;
+}
+
+function renderSidebar() {
+  const listEl = document.getElementById('trackList');
+  listEl.innerHTML = TRACKS.map(tr => {
+    const d = compiledCache[tr.id];
+    const isAct = curTrack.id === tr.id;
+    return `<button type="button" class="track-item ${isAct ? 'active' : ''}" data-id="${tr.id}">
+      <div class="ti-head">
+        <span class="ti-title">${tr.title}</span>
+        <span class="badge ${tr.diff === 'easy' ? 'badge-easy' : (tr.diff === 'hard' ? 'badge-hard' : 'badge-master')}">${tr.diffLabel}</span>
+      </div>
+      <div class="ti-meta"><span>共 ${d.uniqueCount} 块</span><span>蓝${d.counts.B} 绿${d.counts.G} 十字${d.counts.X} 黄${d.counts.Y} 红${d.counts.R}</span></div>
+    </button>`;
+  }).join('');
+
+  listEl.querySelectorAll('.track-item').forEach(btn => {
+    btn.addEventListener('click', () => selectTrack(btn.getAttribute('data-id')));
+  });
+}
+
+function selectTrack(id) {
+  stopAutoBuild();
+  curTrack = TRACKS.find(t => t.id === id) || TRACKS[0];
+  curData = compiledCache[curTrack.id];
+  visibleStep = curData.uniqueCount;
+  carDist = 0;
+
+  document.getElementById('trackTitle').innerHTML = `${curTrack.title} <span class="badge ${curTrack.diff==='easy'?'badge-easy':(curTrack.diff==='hard'?'badge-hard':'badge-master')}">${curTrack.diffLabel}</span>`;
+  document.getElementById('trackSubtitle').textContent = curTrack.subtitle;
+  document.getElementById('trackGuide').innerHTML = curTrack.guide;
+  document.getElementById('crossTip').textContent = curTrack.crossTip;
+
+  const chips = [
+    ['蓝双面弯', '#2952b8', curData.counts.B, 16],
+    ['绿单轨', '#29916b', curData.counts.G, 50],
+    ['绿十字', '#45d99e', curData.counts.X, 4],
+    ['黄外弯', '#f2b718', curData.counts.Y, 8],
+    ['红内弯', '#d62d2a', curData.counts.R, 8],
+  ].filter(c => c[2] > 0);
+  document.getElementById('pieceChips').innerHTML = chips.map(([name, hex, cnt, lim]) =>
+    `<span class="chip"><span class="dot" style="background:${hex};margin-right:0;"></span><span>${name}</span><strong class="mono">${cnt}/${lim}</strong></span>`
+  ).join('') + `<span class="chip"><strong>合计</strong><strong class="mono">${curData.uniqueCount} 块</strong></span>`;
+
+  slider.max = String(curData.uniqueCount);
+  setCameraPreset('iso');
+  updateStepUI();
+  renderSidebar();
+  if (location.hash !== '#' + curTrack.id) history.replaceState(null, '', '#' + curTrack.id);
+}
+
+function setCameraPreset(preset) {
+  target = curData.center.slice();
+  dist = curData.radius * curTrack.cam.distScale;
+  if (preset === 'iso') { yaw = curTrack.cam.yaw; pitch = curTrack.cam.pitch; }
+  else if (preset === 'top') { yaw = 0.0; pitch = 1.46; }
+  else if (preset === 'side') { yaw = 0.0; pitch = 0.14; }
+  needsRender = true;
+}
+
+btnExplode.addEventListener('click', () => {
+  explodeMode = !explodeMode;
+  btnExplode.classList.toggle('btn-active', explodeMode);
+  btnExplode.textContent = explodeMode ? '合拢轨道' : '展开看全部凸凹';
+  updateStepUI();
+});
+btnFloatStep.addEventListener('click', () => {
+  floatCurrentBlock = !floatCurrentBlock;
+  btnFloatStep.classList.toggle('btn-active', floatCurrentBlock);
+  needsRender = true;
+});
+
+document.getElementById('viewIso').addEventListener('click', () => setCameraPreset('iso'));
+document.getElementById('viewTop').addEventListener('click', () => setCameraPreset('top'));
+document.getElementById('viewSide').addEventListener('click', () => setCameraPreset('side'));
+
+slider.addEventListener('input', () => { stopAutoBuild(); visibleStep = parseInt(slider.value, 10); updateStepUI(); });
+document.getElementById('btnPrevStep').addEventListener('click', () => { stopAutoBuild(); visibleStep = Math.max(1, visibleStep - 1); updateStepUI(); });
+document.getElementById('btnNextStep').addEventListener('click', () => { stopAutoBuild(); visibleStep = Math.min(curData.uniqueCount, visibleStep + 1); updateStepUI(); });
+btnAutoBuild.addEventListener('click', () => {
+  if (autoBuildTimer) { stopAutoBuild(); return; }
+  if (visibleStep >= curData.uniqueCount) visibleStep = 1;
+  updateStepUI();
+  btnAutoBuild.textContent = '停止搭建';
+  btnAutoBuild.classList.add('btn-active');
+  autoBuildTimer = setInterval(() => {
+    if (visibleStep >= curData.uniqueCount) { stopAutoBuild(); return; }
+    visibleStep++;
+    updateStepUI();
+  }, 560);
+});
+
+btnToggleCar.addEventListener('click', () => {
+  carPlaying = !carPlaying;
+  btnToggleCar.textContent = carPlaying ? '暂停小车' : '运行小车';
+  needsRender = true;
+});
+btnSpeed.addEventListener('click', () => {
+  speedIdx = (speedIdx + 1) % speedSteps.length;
+  speedMult = speedSteps[speedIdx];
+  btnSpeed.textContent = `速度 ${speedMult}x`;
+});
+
+const btnTheme = document.getElementById('btnTheme');
+btnTheme.addEventListener('click', () => {
+  const isLight = document.documentElement.classList.toggle('light');
+  btnTheme.textContent = isLight ? '切换暗夜主题' : '切换浅色主题';
+  needsRender = true;
+});
+
+const activePtrs = new Map();
+let dragMode = null, lastX = 0, lastY = 0, lastPinch = 0;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePtrs.size === 1) { dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit'; lastX = e.clientX; lastY = e.clientY; }
+  else if (activePtrs.size === 2) { const pts = Array.from(activePtrs.values()); lastPinch = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y); dragMode = 'pinch'; }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!activePtrs.has(e.pointerId)) return;
+  activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (dragMode === 'orbit' && activePtrs.size === 1) {
+    yaw -= (e.clientX - lastX) * 0.0085;
+    pitch = Math.max(-1.48, Math.min(1.48, pitch + (e.clientY - lastY) * 0.0085));
+    lastX = e.clientX; lastY = e.clientY; needsRender = true;
+  } else if (dragMode === 'pan' && activePtrs.size === 1) {
+    const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+    const right = [Math.cos(yaw),0,-Math.sin(yaw)], up = [-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch)];
+    const s = dist * 0.0017; target = vAdd(vAdd(target, vMul(right, -dx*s)), vMul(up, dy*s)); needsRender = true;
+  } else if (dragMode === 'pinch' && activePtrs.size === 2) {
+    const pts = Array.from(activePtrs.values()), cur = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    if (lastPinch > 0) { dist = Math.max(curData.radius*0.65, Math.min(curData.radius*5.5, dist*(lastPinch/cur))); needsRender = true; }
+    lastPinch = cur;
+  }
+});
+const endPtr = e => { activePtrs.delete(e.pointerId); if (activePtrs.size === 0) dragMode = null; };
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  dist = Math.max(curData.radius*0.65, Math.min(curData.radius*5.5, dist*(e.deltaY>0?1.08:0.92)));
+  needsRender = true;
+}, { passive: false });
+
+function resizeCanvas() {
+  if (!gl) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; needsRender = true; }
+}
+new ResizeObserver(resizeCanvas).observe(canvas);
+
+function bindMeshAttrs(buf) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.pos); gl.enableVertexAttribArray(locM.aPos); gl.vertexAttribPointer(locM.aPos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.nor); gl.enableVertexAttribArray(locM.aNor); gl.vertexAttribPointer(locM.aNor, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.col); gl.enableVertexAttribArray(locM.aCol); gl.vertexAttribPointer(locM.aCol, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.sid); gl.enableVertexAttribArray(locM.aSid); gl.vertexAttribPointer(locM.aSid, 1, gl.FLOAT, false, 0, 0);
+}
+
+let lastTs = performance.now();
+function renderLoop(ts) {
+  requestAnimationFrame(renderLoop);
+  const dt = Math.min(0.05, (ts - lastTs) * 0.001);
+  lastTs = ts;
+  if (!gl) return;
+
+  const isBuilding = visibleStep < curData.uniqueCount;
+  if (carPlaying && !isBuilding && !explodeMode) {
+    carDist = (carDist + dt * curTrack.carSpeed * speedMult) % curData.totalLen;
+    needsRender = true;
+  } else if (isBuilding) {
+    needsRender = true;
+  }
+  if (!needsRender) return;
+  needsRender = false;
+
+  resizeCanvas();
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  const eye = [target[0]+dist*Math.cos(pitch)*Math.sin(yaw), target[1]+dist*Math.sin(pitch), target[2]+dist*Math.cos(pitch)*Math.cos(yaw)];
+  const vp = mul4(perspective(42*Math.PI/180, canvas.width/canvas.height, 0.1, 140), lookAt(eye, target, [0,1,0]));
+
+  const gbuf = glTrackCache[curTrack.id];
+  const isLight = document.documentElement.classList.contains('light');
+  gl.useProgram(lineProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gbuf.grid); gl.enableVertexAttribArray(locL.aPos); gl.vertexAttribPointer(locL.aPos, 3, gl.FLOAT, false, 0, 0);
+  gl.uniformMatrix4fv(locL.uVP, false, vp);
+  gl.uniform4fv(locL.uColor, isLight ? [0.22,0.28,0.38,0.18] : [0.58,0.72,0.92,0.15]);
+  gl.drawArrays(gl.LINES, 0, gbuf.gridCount);
+
+  gl.useProgram(meshProg);
+  bindMeshAttrs(gbuf);
+  gl.uniformMatrix4fv(locM.uVP, false, vp);
+  gl.uniform3fv(locM.uCamPos, eye);
+  const pulse = 0.5 + 0.5 * Math.sin(ts * 0.006);
+  gl.uniform1f(locM.uPulse, pulse);
+  gl.uniform1f(locM.uHighlightStep, isBuilding ? visibleStep : 0);
+
+  const blocks = curData.blocks;
+  if (!explodeMode && (!isBuilding || !floatCurrentBlock || visibleStep === 1)) {
+    // Fast single draw call for blocks 1..visibleStep
+    const lastB = blocks[visibleStep - 1];
+    gl.uniformMatrix4fv(locM.uModel, false, IDENT4);
+    gl.drawArrays(gl.TRIANGLES, 0, lastB.vStart + lastB.vCount);
+  } else if (!explodeMode && isBuilding && floatCurrentBlock && visibleStep > 1) {
+    // Draw blocks 1..(visibleStep-1) assembled, then float current block pulled out along +T to expose mating plug & socket!
+    const prevB = blocks[visibleStep - 2];
+    gl.uniformMatrix4fv(locM.uModel, false, IDENT4);
+    gl.drawArrays(gl.TRIANGLES, 0, prevB.vStart + prevB.vCount);
+
+    const curB = blocks[visibleStep - 1];
+    const gap = 0.34 + 0.10 * Math.sin(ts * 0.005);
+    const mat = makeTransform(curB.pivot, 1.0, vMul(curB.pullDir, gap));
+    gl.uniformMatrix4fv(locM.uModel, false, mat);
+    gl.drawArrays(gl.TRIANGLES, curB.vStart, curB.vCount);
+  } else {
+    // Exploded view: scale each visible block around its exact geometric pivot so every single plug & socket is clearly exposed
+    const gap = 0.24 + 0.08 * Math.sin(ts * 0.005);
+    for (let i = 0; i < visibleStep; i++) {
+      const b = blocks[i];
+      const extraOffset = (isBuilding && floatCurrentBlock && i === visibleStep - 1 && i > 0)
+        ? vMul(b.pullDir, gap) : [0, 0, 0];
+      const mat = makeTransform(b.pivot, b.explodeScale, extraOffset);
+      gl.uniformMatrix4fv(locM.uModel, false, mat);
+      gl.drawArrays(gl.TRIANGLES, b.vStart, b.vCount);
+    }
+  }
+
+  if (!isBuilding && !explodeMode) {
+    bindMeshAttrs(carBuf);
+    gl.uniform1f(locM.uHighlightStep, 0);
+    gl.uniformMatrix4fv(locM.uModel, false, sampleCarPose(curData, carDist));
+    gl.drawArrays(gl.TRIANGLES, 0, carBuf.count);
+  }
+}
+
+const h = location.hash.replace('#', '');
+selectTrack(TRACKS.some(t => t.id === h) ? h : 'easy1');
+requestAnimationFrame(renderLoop);
+</script>
+</body>
+</html>

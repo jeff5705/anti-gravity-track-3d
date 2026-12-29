@@ -1,0 +1,13 @@
+{
+  "name": "anti-gravity-track-3d",
+  "version": "1.0.0",
+  "description": "立体反重力积木轨道 3D 交互拼装图鉴（15 种闭环玩法，零外链原生 WebGL）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node scripts/validate.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
